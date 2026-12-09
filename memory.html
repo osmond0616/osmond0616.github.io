@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>米字旗系國旗記憶翻牌大挑戰</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --royal-navy-deep: #071124;
+            --royal-navy: #0e2042;
+            --royal-gold: #d4af37;
+            --royal-gold-light: #f3d06b;
+            --union-blue: #012169;
+            --union-red: #C8102E;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #162e5c 0%, #09152c 55%, #040a17 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-royal-title {
+            font-family: 'Cinzel', 'Noto Sans TC', serif;
+        }
+
+        /* 皇家深藍毛玻璃金邊面板 */
+        .royal-panel {
+            background: linear-gradient(145deg, rgba(16, 36, 74, 0.9), rgba(8, 19, 41, 0.95));
+            border: 1px solid rgba(212, 175, 55, 0.42);
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(10px);
+        }
+
+        /* 3D 翻牌容器與卡片結構 */
+        .perspective-container {
+            perspective: 1200px;
+        }
+
+        .memory-card {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3.35;
+            transform-style: preserve-3d;
+            transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+            cursor: pointer;
+            border-radius: 0.75rem;
+        }
+
+        .memory-card:hover:not(.is-flipped):not(.is-matched) {
+            transform: translateY(-3px) scale(1.015);
+            box-shadow: 0 10px 22px -4px rgba(212, 175, 55, 0.35);
+        }
+
+        .memory-card.is-flipped,
+        .memory-card.is-matched,
+        .memory-card.is-peeking {
+            transform: rotateY(180deg);
+        }
+
+        /* 望遠鏡模式啟用時的可檢視提示 */
+        .telescope-active .memory-card.is-flipped,
+        .telescope-active .memory-card.is-matched {
+            cursor: zoom-in;
+            box-shadow: 0 0 0 2px #38bdf8, 0 8px 20px rgba(56, 189, 248, 0.45);
+        }
+
+        .card-face {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+
+        /* 卡牌背面：皇家海軍藍與金色羅盤徽章 */
+        .card-back {
+            background:
+                radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.16) 0%, transparent 68%),
+                repeating-linear-gradient(
+                    45deg,
+                    rgba(255, 255, 255, 0.025) 0px,
+                    rgba(255, 255, 255, 0.025) 2px,
+                    transparent 2px,
+                    transparent 10px
+                ),
+                linear-gradient(155deg, #132c5c 0%, #091733 100%);
+            border: 2px solid rgba(212, 175, 55, 0.65);
+            box-shadow: inset 0 0 0 3px rgba(7, 17, 36, 0.75), 0 6px 14px rgba(0, 0, 0, 0.45);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 卡牌正面：羊皮白底框襯托高精度 SVG 旗幟 */
+        .card-front {
+            transform: rotateY(180deg);
+            background: linear-gradient(165deg, #ffffff 0%, #f8fafc 72%, #eef2ff 100%);
+            border: 2px solid #cbd5e1;
+            padding: 0.45rem;
+            box-shadow: inset 0 0 8px rgba(15, 23, 42, 0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .memory-card.is-matched .card-front {
+            border-color: #d4af37;
+            background: linear-gradient(165deg, #fffbeb 0%, #fef9c3 65%, #fde68a 100%);
+            box-shadow: 0 0 14px rgba(212, 175, 55, 0.55), inset 0 0 8px rgba(212, 175, 55, 0.25);
+        }
+
+        /* 國旗名稱：未配對時隱藏，配對成功後顯示並保留在牌面上 */
+        .card-flag-name {
+            display: none;
+            width: 100%;
+            text-align: center;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            padding-top: 0.25rem;
+            padding-inline: 0.125rem;
+        }
+
+        .memory-card.is-matched .card-flag-name {
+            display: flex;
+        }
+
+        /* 旗幟 2:1 外框 */
+        .flag-frame {
+            width: 100%;
+            aspect-ratio: 2 / 1;
+            border-radius: 0.45rem;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+            border: 1px solid rgba(15, 23, 42, 0.15);
+            background-color: #012169;
+            flex-shrink: 0;
+        }
+
+        .flag-frame svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* 四種難度網格 RWD 排版：3x4, 4x4, 5x4, 6x4 */
+        .grid-easy {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            max-width: 760px;
+        }
+
+        .grid-medium {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            max-width: 820px;
+        }
+
+        .grid-hard {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            max-width: 960px;
+        }
+        @media (min-width: 640px) {
+            .grid-hard {
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+            }
+        }
+
+        .grid-hell {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            max-width: 1080px;
+        }
+        @media (min-width: 768px) {
+            .grid-hell {
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+            }
+        }
+
+        /* 配對成功與錯誤抖動特效 */
+        @keyframes matchPulse {
+            0% { transform: rotateY(180deg) scale(1); }
+            45% { transform: rotateY(180deg) scale(1.06); }
+            100% { transform: rotateY(180deg) scale(1); }
+        }
+        .animate-match {
+            animation: matchPulse 0.45s ease-out;
+        }
+
+        @keyframes mismatchShake {
+            0%, 100% { transform: rotateY(180deg) translateX(0); }
+            25% { transform: rotateY(180deg) translateX(-6px); }
+            75% { transform: rotateY(180deg) translateX(6px); }
+        }
+        .animate-mismatch {
+            animation: mismatchShake 0.35s ease-in-out;
+        }
+
+        /* 彈窗進場動畫 */
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-enter {
+            animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* 自訂捲軸 */
+        .royal-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .royal-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 9999px;
+        }
+        .royal-scroll::-webkit-scrollbar-thumb {
+            background: rgba(212, 175, 55, 0.5);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center px-3 py-3 sm:px-6 sm:py-5">
+
+    <!-- 全局共用 SVG 定義：精準比例左上角英國米字旗 (Union Jack Canton 120x60) -->
+    <svg width="0" height="0" class="hidden" aria-hidden="true">
+        <defs>
+            <clipPath id="canton-clip">
+                <rect x="0" y="0" width="120" height="60"/>
+            </clipPath>
+            <g id="union-jack-canton" clip-path="url(#canton-clip)">
+                <!-- 深藍底色 -->
+                <rect x="0" y="0" width="120" height="60" fill="#012169"/>
+                <!-- 聖安德魯白色對角交叉 -->
+                <path d="M0,0 L120,60 M120,0 L0,60" stroke="#ffffff" stroke-width="12"/>
+                <!-- 聖派翠克紅色風車形對角交叉 -->
+                <path d="M0,0 L60,30" stroke="#C8102E" stroke-width="4" transform="translate(0, 2.2)"/>
+                <path d="M120,60 L60,30" stroke="#C8102E" stroke-width="4" transform="translate(0, -2.2)"/>
+                <path d="M120,0 L60,30" stroke="#C8102E" stroke-width="4" transform="translate(-2.2, 0)"/>
+                <path d="M0,60 L60,30" stroke="#C8102E" stroke-width="4" transform="translate(2.2, 0)"/>
+                <!-- 聖喬治十字白邊 -->
+                <path d="M60,0 V60 M0,30 H120" stroke="#ffffff" stroke-width="20"/>
+                <!-- 聖喬治紅十字 -->
+                <path d="M60,0 V60 M0,30 H120" stroke="#C8102E" stroke-width="12"/>
+            </g>
+            <!-- 五角星與七角星標準路徑 -->
+            <polygon id="star-5" points="0,-10 2.9,-3.1 9.5,-3.1 4.2,1.2 6.2,8.1 0,4 -6.2,8.1 -4.2,1.2 -9.5,-3.1 -2.9,-3.1"/>
+            <polygon id="star-7" points="0,-10 2.2,-4.5 7.8,-6.2 4.9,-1.1 9.7,2.2 3.9,3.1 4.3,9 0,4.5 -4.3,9 -3.9,3.1 -9.7,2.2 -4.9,-1.1 -7.8,-6.2 -2.2,-4.5"/>
+        </defs>
+    </svg>
+
+    <!-- 頂部主控與狀態儀表板 -->
+    <header class="w-full max-w-5xl royal-panel rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <!-- 左側品牌標題與副標題 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-[#012169] to-[#C8102E] border-2 border-amber-400 flex items-center justify-center shadow-lg shrink-0">
+                    <span class="text-lg sm:text-xl">🇬🇧</span>
+                </div>
+                <div>
+                    <h1 class="font-royal-title text-lg sm:text-2xl font-black tracking-wide text-amber-200 leading-tight">
+                        米字旗系國旗記憶翻牌大挑戰
+                    </h1>
+                    <p class="text-xs text-slate-300 mt-0.5">
+                        左上角帶有英國米字旗的 20 面國旗與地區旗幟配對挑戰
+                    </p>
+                </div>
+            </div>
+
+            <!-- 右側系統控制按鈕 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="soundToggleBtn" onclick="toggleSound()"
+                    class="royal-panel px-3 py-2 rounded-xl hover:border-amber-300 active:scale-95 transition flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-100">
+                    <span id="soundIcon">🔊</span>
+                    <span id="soundText">音效開</span>
+                </button>
+                <button onclick="resetCurrentGame()"
+                    class="bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-slate-950 font-extrabold px-3.5 py-2 rounded-xl shadow-md active:scale-95 transition flex items-center gap-1.5 text-xs sm:text-sm">
+                    <span>🔄</span>
+                    <span>重新洗牌</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 第二列：難度選擇 (3x4, 4x4, 5x4, 6x4) 與雙重皇家輔助技能 -->
+        <div class="mt-3 pt-3 border-t border-amber-400/20 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+            <!-- 四種難度切換按鈕 -->
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="遊戲難度選擇">
+                <button onclick="setDifficulty('easy')" data-diff="easy"
+                    class="diff-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition border border-amber-400/30">
+                    3×4 (6組)
+                </button>
+                <button onclick="setDifficulty('medium')" data-diff="medium"
+                    class="diff-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition border border-amber-400/30">
+                    4×4 (8組)
+                </button>
+                <button onclick="setDifficulty('hard')" data-diff="hard"
+                    class="diff-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition border border-amber-400/30">
+                    5×4 (10組)
+                </button>
+                <button onclick="setDifficulty('hell')" data-diff="hell"
+                    class="diff-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition border border-amber-400/30">
+                    6×4 (12組)
+                </button>
+            </div>
+
+            <!-- 雙重皇家輔助技能按鈕 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="telescopeBtn" onclick="toggleTelescopeMode()"
+                    class="royal-panel px-3 py-1.5 rounded-xl hover:border-sky-400 active:scale-95 transition flex items-center gap-1.5 text-xs sm:text-sm font-bold text-sky-200">
+                    <span>🔭</span>
+                    <span>望遠鏡放大：<span id="telescopeState">關</span></span>
+                </button>
+
+                <button id="peekBtn" onclick="triggerPeek()"
+                    class="royal-panel px-3 py-1.5 rounded-xl hover:border-emerald-400 active:scale-95 transition flex items-center gap-1.5 text-xs sm:text-sm font-bold text-emerald-200 disabled:opacity-45 disabled:cursor-not-allowed">
+                    <span>👁️</span>
+                    <span id="peekText">短暫亮牌 2秒 (剩 1 次)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 短暫亮牌倒數條 -->
+        <div id="peekCountdownWrapper" class="hidden mt-2.5">
+            <div class="flex items-center justify-between text-[11px] text-emerald-200 mb-1 px-0.5">
+                <span>短暫亮牌倒數中</span>
+                <span id="peekCountdownLabel" class="font-mono font-bold">2.0s</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-950/80 border border-emerald-400/30 overflow-hidden">
+                <div id="peekCountdownBar" class="h-full w-full bg-gradient-to-r from-emerald-400 via-amber-300 to-sky-400 transition-none"></div>
+            </div>
+        </div>
+
+        <!-- 第三列：即時戰績狀態欄 -->
+        <div class="mt-3 grid grid-cols-4 gap-2">
+            <div class="bg-slate-950/55 border border-amber-400/25 rounded-xl py-1.5 px-2 text-center">
+                <div class="text-[11px] text-slate-400">配對進度</div>
+                <div id="matchesDisplay" class="text-sm sm:text-base font-black text-amber-300">0 / 6</div>
+            </div>
+            <div class="bg-slate-950/55 border border-amber-400/25 rounded-xl py-1.5 px-2 text-center">
+                <div class="text-[11px] text-slate-400">翻牌步數</div>
+                <div id="movesDisplay" class="text-sm sm:text-base font-black text-white">0 步</div>
+            </div>
+            <div class="bg-slate-950/55 border border-amber-400/25 rounded-xl py-1.5 px-2 text-center">
+                <div class="text-[11px] text-slate-400">經過時間</div>
+                <div id="timerDisplay" class="text-sm sm:text-base font-black text-sky-300 font-mono">00:00</div>
+            </div>
+            <div class="bg-slate-950/55 border border-amber-400/25 rounded-xl py-1.5 px-2 text-center">
+                <div class="text-[11px] text-slate-400">最佳紀錄</div>
+                <div id="bestRecordDisplay" class="text-xs sm:text-sm font-bold text-emerald-300 mt-0.5 truncate">尚無紀錄</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 遊戲主舞台：3D 卡牌網格區 -->
+    <main class="w-full flex-1 flex items-center justify-center my-1">
+        <div id="gameBoard" class="w-full grid gap-2.5 sm:gap-3.5 mx-auto perspective-container grid-easy">
+            <!-- 卡牌由 JavaScript 動態生成 -->
+        </div>
+    </main>
+
+    <!-- 頁尾操作提示列 -->
+    <footer class="w-full max-w-5xl mt-3 pt-2.5 border-t border-amber-400/20 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300/90 px-1">
+        <div>
+            操作提示：翻牌時顯示國旗圖案並隱藏國旗名稱，配對成功後國旗名稱將顯示並留在牌面上。
+        </div>
+        <div class="flex items-center gap-3 text-amber-200/90">
+            <span>🔭 望遠鏡：點擊已翻開或已配對卡牌放大檢視</span>
+            <span>👁️ 短暫亮牌：每局 1 次 2 秒</span>
+        </div>
+    </footer>
+
+    <!-- 望遠鏡放大檢視彈窗（含標籤與關閉按鈕，顯示高清國旗與國家／地區名稱） -->
+    <div id="telescopeModal" onclick="closeTelescopeModal()" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md cursor-zoom-out">
+        <div onclick="event.stopPropagation()" class="royal-panel modal-enter w-full max-w-md rounded-2xl p-5 sm:p-6 border-2 border-sky-400/75 text-center cursor-default relative">
+            <div class="flex items-center justify-between mb-3">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/50 text-sky-200 text-xs font-bold">
+                    <span>🔭</span>
+                    <span>望遠鏡旗幟檢視</span>
+                </span>
+                <button onclick="closeTelescopeModal()" aria-label="關閉放大檢視"
+                    class="text-slate-300 hover:text-white text-sm font-bold px-2.5 py-1.5 rounded-xl hover:bg-white/10 transition flex items-center gap-1">
+                    <span>✕</span>
+                    <span>關閉</span>
+                </button>
+            </div>
+
+            <!-- 超清晰放大版 2:1 SVG 旗幟 -->
+            <div id="telescopeFlagContainer" class="w-full aspect-[2/1] rounded-xl overflow-hidden border-2 border-amber-400/85 shadow-2xl mb-4 bg-[#012169]"></div>
+
+            <!-- 國家／地區名稱 -->
+            <h3 id="telescopeTitle" class="font-royal-title text-2xl sm:text-3xl font-black text-amber-200 tracking-wide"></h3>
+        </div>
+    </div>
+
+    <!-- 勝利結算與本局旗幟回顧彈窗 -->
+    <div id="victoryModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md">
+        <div class="royal-panel modal-enter w-full max-w-2xl rounded-2xl p-5 sm:p-6 text-center border-2 border-amber-400/80 relative overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#012169] via-[#d4af37] to-[#C8102E]"></div>
+
+            <div class="shrink-0">
+                <div class="text-4xl mb-1">👑</div>
+                <h2 class="font-royal-title text-2xl sm:text-3xl font-black text-amber-200 mb-1">皇家挑戰完成</h2>
+
+                <!-- 星級評價 -->
+                <div id="starRatingContainer" class="flex items-center justify-center gap-3 text-3xl sm:text-4xl mb-3"></div>
+
+                <!-- 成績統計列 -->
+                <div class="grid grid-cols-3 gap-2.5 mb-4">
+                    <div class="bg-slate-950/65 border border-amber-400/30 rounded-xl p-2.5">
+                        <div class="text-xs text-slate-400">通關時間</div>
+                        <div id="finalTime" class="text-base sm:text-lg font-black text-sky-300 font-mono">00:00</div>
+                    </div>
+                    <div class="bg-slate-950/65 border border-amber-400/30 rounded-xl p-2.5">
+                        <div class="text-xs text-slate-400">總步數</div>
+                        <div id="finalMoves" class="text-base sm:text-lg font-black text-amber-300">0 步</div>
+                    </div>
+                    <div class="bg-slate-950/65 border border-amber-400/30 rounded-xl p-2.5">
+                        <div class="text-xs text-slate-400">難度等級</div>
+                        <div id="finalDiffName" class="text-base sm:text-lg font-black text-emerald-300">3×4</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 本局旗幟圖鑑回顧 -->
+            <div class="flex-1 overflow-hidden flex flex-col text-left mb-4">
+                <div class="text-xs sm:text-sm font-bold text-amber-200/90 mb-2 px-1">本局登場旗幟回顧</div>
+                <div id="flagGalleryReview" class="royal-scroll overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                    <!-- 動態生成本局國旗卡片 -->
+                </div>
+            </div>
+
+            <!-- 再玩一局按鈕 -->
+            <div class="shrink-0">
+                <button onclick="closeVictoryAndRestart()"
+                    class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-500 text-slate-950 font-black text-base sm:text-lg shadow-lg active:scale-98 transition">
+                    再玩一局
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 100% 純粹米字旗系（Union Jack Canton）20 面旗幟資料庫
+         * 每面旗幟皆為 240x120 (2:1) 高精度內嵌 SVG，且嚴格僅保留繁體中文國家／地區名稱
+         */
+        const UNION_JACK_FLAGS = [
+            // 1. 澳洲
+            {
+                id: 'au',
+                nameZh: '澳洲',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <use href="#star-7" transform="translate(60, 90) scale(1.35)" fill="#ffffff"/>
+                        <use href="#star-7" transform="translate(180, 22) scale(0.65)" fill="#ffffff"/>
+                        <use href="#star-7" transform="translate(155, 52) scale(0.65)" fill="#ffffff"/>
+                        <use href="#star-7" transform="translate(203, 46) scale(0.65)" fill="#ffffff"/>
+                        <use href="#star-7" transform="translate(180, 98) scale(0.65)" fill="#ffffff"/>
+                        <use href="#star-5" transform="translate(190, 66) scale(0.4)" fill="#ffffff"/>
+                    </svg>`
+            },
+            // 2. 紐西蘭
+            {
+                id: 'nz',
+                nameZh: '紐西蘭',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(180, 22) scale(0.68)">
+                            <use href="#star-5" fill="#ffffff" transform="scale(1.25)"/>
+                            <use href="#star-5" fill="#C8102E" transform="scale(0.85)"/>
+                        </g>
+                        <g transform="translate(156, 52) scale(0.68)">
+                            <use href="#star-5" fill="#ffffff" transform="scale(1.25)"/>
+                            <use href="#star-5" fill="#C8102E" transform="scale(0.85)"/>
+                        </g>
+                        <g transform="translate(202, 46) scale(0.65)">
+                            <use href="#star-5" fill="#ffffff" transform="scale(1.25)"/>
+                            <use href="#star-5" fill="#C8102E" transform="scale(0.85)"/>
+                        </g>
+                        <g transform="translate(180, 98) scale(0.75)">
+                            <use href="#star-5" fill="#ffffff" transform="scale(1.25)"/>
+                            <use href="#star-5" fill="#C8102E" transform="scale(0.85)"/>
+                        </g>
+                    </svg>`
+            },
+            // 3. 斐濟
+            {
+                id: 'fj',
+                nameZh: '斐濟',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#68BFE5"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(162, 34)">
+                            <path d="M0,0 H36 V30 C36,45 18,54 18,54 C18,54 0,45 0,30 Z" fill="#ffffff" stroke="#C8102E" stroke-width="2"/>
+                            <rect x="0" y="0" width="36" height="11" fill="#C8102E"/>
+                            <circle cx="18" cy="5.5" r="3" fill="#FFD100"/>
+                            <rect x="15.5" y="11" width="5" height="41" fill="#C8102E"/>
+                            <rect x="0" y="27" width="36" height="5" fill="#C8102E"/>
+                            <circle cx="8" cy="19" r="3" fill="#15803d"/>
+                            <circle cx="28" cy="19" r="2.8" fill="#92400e"/>
+                            <path d="M5,39 Q8,35 11,39" stroke="#0284c7" stroke-width="2" fill="none"/>
+                            <ellipse cx="27" cy="39" rx="4" ry="2.2" fill="#f59e0b"/>
+                        </g>
+                    </svg>`
+            },
+            // 4. 吐瓦魯
+            {
+                id: 'tv',
+                nameZh: '吐瓦魯',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#5B9BD5"/>
+                        <use href="#union-jack-canton"/>
+                        <use href="#star-5" transform="translate(128, 98) scale(0.65)" fill="#FFD100"/>
+                        <use href="#star-5" transform="translate(152, 86) scale(0.65)" fill="#FFD100"/>
+                        <use href="#star-5" transform="translate(152, 106) scale(0.65)" fill="#FFD100"/>
+                        <use href="#star-5" transform="translate(176, 72) scale(0.65)" fill="#FFD100"/>
+                        <use href="#star-5" transform="translate(176, 94) scale(0.65)" fill="#FFD100"/>
+                        <use href="#star-5" transform="translate(198, 48) scale(0.65)" fill="#FFD100"/>
+                        <use href="#star-5" transform="translate(198, 78) scale(0.65)" fill="#FFD100"/>
+                        <use href="#star-5" transform="translate(218, 22) scale(0.65)" fill="#FFD100"/>
+                        <use href="#star-5" transform="translate(218, 56) scale(0.65)" fill="#FFD100"/>
+                    </svg>`
+            },
+            // 5. 夏威夷
+            {
+                id: 'hi',
+                nameZh: '夏威夷',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect y="0" width="240" height="15" fill="#ffffff"/>
+                        <rect y="15" width="240" height="15" fill="#C8102E"/>
+                        <rect y="30" width="240" height="15" fill="#012169"/>
+                        <rect y="45" width="240" height="15" fill="#ffffff"/>
+                        <rect y="60" width="240" height="15" fill="#C8102E"/>
+                        <rect y="75" width="240" height="15" fill="#012169"/>
+                        <rect y="90" width="240" height="15" fill="#ffffff"/>
+                        <rect y="105" width="240" height="15" fill="#C8102E"/>
+                        <use href="#union-jack-canton"/>
+                    </svg>`
+            },
+            // 6. 英屬香港
+            {
+                id: 'hk-colonial',
+                nameZh: '英屬香港',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <circle cx="180" cy="60" r="28" fill="#ffffff"/>
+                        <g transform="translate(166, 40)">
+                            <path d="M0,0 H28 V24 C28,35 14,41 14,41 C14,41 0,35 0,24 Z" fill="#ffffff" stroke="#012169" stroke-width="1.6"/>
+                            <rect x="0" y="0" width="28" height="9" fill="#C8102E"/>
+                            <path d="M2,27 Q14,22 26,27 L24,33 Q14,38 4,33 Z" fill="#0284c7"/>
+                            <polygon points="6,23 11,14 12,23" fill="#92400e"/>
+                            <polygon points="17,23 21,15 22,23" fill="#92400e"/>
+                            <path d="M8,-3 L11,-7 L14,-4 L17,-7 L20,-3 Z" fill="#FFD100"/>
+                        </g>
+                    </svg>`
+            },
+            // 7. 加拿大紅船旗
+            {
+                id: 'ca-1957',
+                nameZh: '加拿大紅船旗',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#C8102E"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(163, 36)">
+                            <path d="M0,0 H34 V28 C34,42 17,50 17,50 C17,50 0,42 0,28 Z" fill="#ffffff" stroke="#fbbf24" stroke-width="1.8"/>
+                            <rect x="0" y="0" width="17" height="16" fill="#C8102E"/>
+                            <rect x="17" y="0" width="17" height="16" fill="#FFD100"/>
+                            <rect x="0" y="16" width="17" height="16" fill="#012169"/>
+                            <rect x="17" y="16" width="17" height="16" fill="#C8102E"/>
+                            <circle cx="11" cy="38" r="2.8" fill="#C8102E"/>
+                            <circle cx="17" cy="42" r="3.2" fill="#C8102E"/>
+                            <circle cx="23" cy="38" r="2.8" fill="#C8102E"/>
+                        </g>
+                    </svg>`
+            },
+            // 8. 百慕達
+            {
+                id: 'bm',
+                nameZh: '百慕達',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#C8102E"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(164, 36)">
+                            <path d="M0,0 H32 V27 C32,40 16,48 16,48 C16,48 0,40 0,27 Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/>
+                            <rect x="0" y="31" width="32" height="16" fill="#16a34a" clip-path="inset(0 round 0 0 16px 16px)"/>
+                            <circle cx="16" cy="14" r="6" fill="#C8102E"/>
+                            <path d="M8,28 L24,28 L20,34 L12,34 Z" fill="#78350f"/>
+                        </g>
+                    </svg>`
+            },
+            // 9. 庫克群島
+            {
+                id: 'ck',
+                nameZh: '庫克群島',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(180, 60)">
+                            ${Array.from({ length: 15 }, (_, i) => {
+                                const angle = (i * 24 - 90) * Math.PI / 180;
+                                const x = (Math.cos(angle) * 34).toFixed(1);
+                                const y = (Math.sin(angle) * 34).toFixed(1);
+                                return `<use href="#star-5" transform="translate(${x}, ${y}) scale(0.55)" fill="#ffffff"/>`;
+                            }).join('')}
+                        </g>
+                    </svg>`
+            },
+            // 10. 紐埃
+            {
+                id: 'nu',
+                nameZh: '紐埃',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#FEDD00"/>
+                        <use href="#union-jack-canton"/>
+                        <circle cx="60" cy="30" r="9.5" fill="#012169"/>
+                        <use href="#star-5" transform="translate(60, 30) scale(0.85)" fill="#FEDD00"/>
+                        <use href="#star-5" transform="translate(60, 9) scale(0.45)" fill="#FEDD00"/>
+                        <use href="#star-5" transform="translate(60, 51) scale(0.45)" fill="#FEDD00"/>
+                        <use href="#star-5" transform="translate(24, 30) scale(0.45)" fill="#FEDD00"/>
+                        <use href="#star-5" transform="translate(96, 30) scale(0.45)" fill="#FEDD00"/>
+                    </svg>`
+            },
+            // 11. 開曼群島
+            {
+                id: 'ky',
+                nameZh: '開曼群島',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(164, 36)">
+                            <path d="M0,0 H32 V27 C32,40 16,48 16,48 C16,48 0,40 0,27 Z" fill="#ffffff" stroke="#FFD100" stroke-width="1.8"/>
+                            <rect x="0" y="0" width="32" height="12" fill="#C8102E"/>
+                            <rect x="6" y="4" width="20" height="4" fill="#FFD100"/>
+                            <path d="M2,18 Q16,13 30,18 V32 Q16,38 2,32 Z" fill="#0284c7"/>
+                            <polygon points="16,16 18,22 24,22 19,25 21,30 16,27 11,30 13,25 8,22 14,22" fill="#16a34a"/>
+                            <ellipse cx="16" cy="-4" rx="6" ry="3" fill="#15803d"/>
+                        </g>
+                    </svg>`
+            },
+            // 12. 福克蘭群島
+            {
+                id: 'fk',
+                nameZh: '福克蘭群島',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <circle cx="180" cy="60" r="26" fill="#ffffff"/>
+                        <g transform="translate(166, 42)">
+                            <path d="M0,0 H28 V22 C28,33 14,39 14,39 C14,39 0,33 0,22 Z" fill="#38bdf8" stroke="#012169" stroke-width="1.5"/>
+                            <ellipse cx="14" cy="12" rx="7" ry="4.5" fill="#ffffff"/>
+                            <circle cx="20" cy="10" r="2.5" fill="#d97706"/>
+                            <path d="M2,24 Q14,20 26,24 L23,31 Q14,35 5,31 Z" fill="#012169"/>
+                            <path d="M7,23 L21,23 L18,27 L10,27 Z" fill="#92400e"/>
+                        </g>
+                    </svg>`
+            },
+            // 13. 英屬維京群島
+            {
+                id: 'vg',
+                nameZh: '英屬維京群島',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(164, 36)">
+                            <path d="M0,0 H32 V27 C32,40 16,48 16,48 C16,48 0,40 0,27 Z" fill="#15803d" stroke="#FFD100" stroke-width="1.8"/>
+                            <rect x="13" y="10" width="6" height="24" rx="2" fill="#ffffff"/>
+                            <circle cx="16" cy="7" r="3" fill="#fde68a"/>
+                            <circle cx="7" cy="10" r="1.8" fill="#FFD100"/>
+                            <circle cx="7" cy="17" r="1.8" fill="#FFD100"/>
+                            <circle cx="7" cy="24" r="1.8" fill="#FFD100"/>
+                            <circle cx="7" cy="31" r="1.8" fill="#FFD100"/>
+                            <circle cx="25" cy="10" r="1.8" fill="#FFD100"/>
+                            <circle cx="25" cy="17" r="1.8" fill="#FFD100"/>
+                            <circle cx="25" cy="24" r="1.8" fill="#FFD100"/>
+                            <circle cx="25" cy="31" r="1.8" fill="#FFD100"/>
+                        </g>
+                    </svg>`
+            },
+            // 14. 特克斯與凱科斯群島
+            {
+                id: 'tc',
+                nameZh: '特克斯與凱科斯群島',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(164, 36)">
+                            <path d="M0,0 H32 V27 C32,40 16,48 16,48 C16,48 0,40 0,27 Z" fill="#FFD100" stroke="#ffffff" stroke-width="1.6"/>
+                            <ellipse cx="10" cy="13" rx="4.5" ry="3.2" fill="#f472b6"/>
+                            <ellipse cx="22" cy="13" rx="4.5" ry="2.6" fill="#dc2626"/>
+                            <rect x="14" y="22" width="4" height="15" rx="2" fill="#15803d"/>
+                            <circle cx="16" cy="21" r="2.2" fill="#f97316"/>
+                        </g>
+                    </svg>`
+            },
+            // 15. 安圭拉
+            {
+                id: 'ai',
+                nameZh: '安圭拉',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(164, 36)">
+                            <path d="M0,0 H32 V27 C32,40 16,48 16,48 C16,48 0,40 0,27 Z" fill="#ffffff" stroke="#38bdf8" stroke-width="1.6"/>
+                            <path d="M2,31 Q16,27 30,31 L26,41 Q16,46 6,41 Z" fill="#38bdf8"/>
+                            <circle cx="16" cy="16" r="8" fill="none" stroke="#f97316" stroke-width="3.5" stroke-dasharray="10 6"/>
+                        </g>
+                    </svg>`
+            },
+            // 16. 蒙哲臘
+            {
+                id: 'ms',
+                nameZh: '蒙哲臘',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(164, 36)">
+                            <path d="M0,0 H32 V27 C32,40 16,48 16,48 C16,48 0,40 0,27 Z" fill="#0284c7" stroke="#ffffff" stroke-width="1.6"/>
+                            <path d="M1,32 H31 L27,41 Q16,46 5,41 Z" fill="#92400e"/>
+                            <rect x="9" y="8" width="3" height="24" fill="#0f172a"/>
+                            <rect x="4" y="13" width="13" height="3" fill="#0f172a"/>
+                            <path d="M14,17 L20,17 L22,32 L13,32 Z" fill="#16a34a"/>
+                            <polygon points="21,21 26,18 25,28 21,28" fill="#FFD100"/>
+                        </g>
+                    </svg>`
+            },
+            // 17. 聖赫勒拿
+            {
+                id: 'sh',
+                nameZh: '聖赫勒拿',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(164, 36)">
+                            <path d="M0,0 H32 V27 C32,40 16,48 16,48 C16,48 0,40 0,27 Z" fill="#38bdf8" stroke="#ffffff" stroke-width="1.6"/>
+                            <rect x="0" y="0" width="32" height="13" fill="#FFD100"/>
+                            <path d="M11,7 Q16,4 21,7" stroke="#78350f" stroke-width="2" fill="none"/>
+                            <polygon points="22,13 32,13 32,34 19,34" fill="#78350f"/>
+                            <polygon points="10,27 15,17 16,27" fill="#ffffff"/>
+                            <rect x="7" y="27" width="11" height="4" fill="#1e293b"/>
+                        </g>
+                    </svg>`
+            },
+            // 18. 英屬印度洋領地
+            {
+                id: 'io',
+                nameZh: '英屬印度洋領地',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#ffffff"/>
+                        <path d="M0,15 Q30,7 60,15 T120,15 T180,15 T240,15" stroke="#012169" stroke-width="8" fill="none"/>
+                        <path d="M0,36 Q30,28 60,36 T120,36 T180,36 T240,36" stroke="#012169" stroke-width="8" fill="none"/>
+                        <path d="M0,57 Q30,49 60,57 T120,57 T180,57 T240,57" stroke="#012169" stroke-width="8" fill="none"/>
+                        <path d="M0,78 Q30,70 60,78 T120,78 T180,78 T240,78" stroke="#012169" stroke-width="8" fill="none"/>
+                        <path d="M0,99 Q30,91 60,99 T120,99 T180,99 T240,99" stroke="#012169" stroke-width="8" fill="none"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(182, 62)">
+                            <rect x="-2.5" y="-12" width="5" height="36" fill="#78350f"/>
+                            <path d="M0,-12 Q-14,-20 -20,-8 M0,-12 Q14,-20 20,-8 M0,-12 Q-12,-26 -4,-28 M0,-12 Q12,-26 4,-28" stroke="#15803d" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                            <path d="M-9,-18 L-6,-25 L0,-21 L6,-25 L9,-18 Z" fill="#FFD100" stroke="#C8102E" stroke-width="1"/>
+                        </g>
+                    </svg>`
+            },
+            // 19. 皮特凱恩群島
+            {
+                id: 'pn',
+                nameZh: '皮特凱恩群島',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(164, 36)">
+                            <path d="M0,0 H32 V27 C32,40 16,48 16,48 C16,48 0,40 0,27 Z" fill="#0284c7" stroke="#FFD100" stroke-width="1.8"/>
+                            <polygon points="16,8 30,36 2,36" fill="#16a34a" stroke="#FFD100" stroke-width="1.5"/>
+                            <rect x="11" y="16" width="10" height="6" fill="#ffffff"/>
+                            <path d="M16,23 V33 M11,30 Q16,35 21,30" stroke="#FFD100" stroke-width="2" fill="none"/>
+                        </g>
+                    </svg>`
+            },
+            // 20. 南喬治亞與南三明治群島
+            {
+                id: 'gs',
+                nameZh: '南喬治亞與南三明治群島',
+                renderSvg: () => `
+                    <svg viewBox="0 0 240 120" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="240" height="120" fill="#012169"/>
+                        <use href="#union-jack-canton"/>
+                        <g transform="translate(164, 36)">
+                            <path d="M0,0 H32 V27 C32,40 16,48 16,48 C16,48 0,40 0,27 Z" fill="#ffffff" stroke="#FFD100" stroke-width="1.8"/>
+                            <rect x="0" y="0" width="16" height="15" fill="#0284c7"/>
+                            <rect x="16" y="15" width="16" height="15" fill="#0284c7"/>
+                            <polygon points="16,8 30,39 2,39" fill="#15803d"/>
+                            <circle cx="16" cy="25" r="5" fill="#FFD100"/>
+                            <rect x="15" y="14" width="2" height="8" fill="#C8102E"/>
+                        </g>
+                    </svg>`
+            }
+        ];
+
+        // 四種難度設定：3x4, 4x4, 5x4, 6x4
+        const DIFFICULTY_CONFIG = {
+            easy:   { label: '3×4', pairs: 6,  gridClass: 'grid-easy',   parMoves: 10 },
+            medium: { label: '4×4', pairs: 8,  gridClass: 'grid-medium', parMoves: 14 },
+            hard:   { label: '5×4', pairs: 10, gridClass: 'grid-hard',   parMoves: 18 },
+            hell:   { label: '6×4', pairs: 12, gridClass: 'grid-hell',   parMoves: 23 }
+        };
+
+        // 遊戲核心狀態
+        let currentDifficulty = 'easy';
+        let cardsDeck = [];
+        let currentSessionFlags = [];
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let moves = 0;
+        let timerSeconds = 0;
+        let timerInterval = null;
+        let peekAnimFrame = null;
+        let isGameStarted = false;
+        let isBoardLocked = false;
+        let soundEnabled = true;
+        let telescopeMode = false;
+        let peekRemaining = 1;
+
+        // Web Audio API 皇家合成音效引擎
+        let audioCtx = null;
+
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, type, duration, startTimeOffset = 0, volume = 0.14) {
+            if (!soundEnabled) return;
+            try {
+                ensureAudioContext();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime + startTimeOffset;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            } catch (err) {
+                // 忽略瀏覽器音訊限制錯誤
+            }
+        }
+
+        function playFlipSound() {
+            playTone(520, 'triangle', 0.11, 0, 0.12);
+            playTone(680, 'sine', 0.09, 0.03, 0.08);
+        }
+
+        function playMatchSound() {
+            playTone(523.25, 'triangle', 0.22, 0, 0.15);
+            playTone(659.25, 'triangle', 0.22, 0.08, 0.15);
+            playTone(783.99, 'triangle', 0.34, 0.16, 0.17);
+        }
+
+        function playMismatchSound() {
+            playTone(260, 'sawtooth', 0.16, 0, 0.08);
+            playTone(215, 'sawtooth', 0.22, 0.1, 0.08);
+        }
+
+        function playVictoryFanfare() {
+            const notes = [
+                { f: 523.25, t: 0.00, d: 0.18 },
+                { f: 659.25, t: 0.14, d: 0.18 },
+                { f: 783.99, t: 0.28, d: 0.18 },
+                { f: 1046.5, t: 0.44, d: 0.48 },
+                { f: 783.99, t: 0.68, d: 0.18 },
+                { f: 1046.5, t: 0.86, d: 0.65 }
+            ];
+            notes.forEach(n => playTone(n.f, 'triangle', n.d, n.t, 0.18));
+        }
+
+        // 切換音效開關
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundText').textContent = soundEnabled ? '音效開' : '音效關';
+            if (soundEnabled) playFlipSound();
+        }
+
+        // Fisher-Yates 洗牌演算法
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // 格式化秒數為 MM:SS
+        function formatTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // 讀取與儲存本機最佳紀錄
+        function getBestRecordKey(diff) {
+            return `royal_union_jack_memory_best_${diff}`;
+        }
+
+        function updateBestRecordDisplay() {
+            const displayEl = document.getElementById('bestRecordDisplay');
+            try {
+                const raw = localStorage.getItem(getBestRecordKey(currentDifficulty));
+                if (!raw) {
+                    displayEl.textContent = '尚無紀錄';
+                    return;
+                }
+                const data = JSON.parse(raw);
+                displayEl.textContent = `${data.moves}步 / ${formatTime(data.time)}`;
+            } catch (e) {
+                displayEl.textContent = '尚無紀錄';
+            }
+        }
+
+        function saveBestRecordIfBetter(diff, newMoves, newTime) {
+            try {
+                const key = getBestRecordKey(diff);
+                const raw = localStorage.getItem(key);
+                if (!raw) {
+                    localStorage.setItem(key, JSON.stringify({ moves: newMoves, time: newTime }));
+                    return;
+                }
+                const old = JSON.parse(raw);
+                if (newMoves < old.moves || (newMoves === old.moves && newTime < old.time)) {
+                    localStorage.setItem(key, JSON.stringify({ moves: newMoves, time: newTime }));
+                }
+            } catch (e) {
+                // 忽略無痕模式儲存限制
+            }
+        }
+
+        // 啟動與停止計時器
+        function startTimer() {
+            if (timerInterval) return;
+            timerInterval = setInterval(() => {
+                timerSeconds++;
+                document.getElementById('timerDisplay').textContent = formatTime(timerSeconds);
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function clearPeekCountdown() {
+            if (peekAnimFrame) {
+                cancelAnimationFrame(peekAnimFrame);
+                peekAnimFrame = null;
+            }
+            const wrapper = document.getElementById('peekCountdownWrapper');
+            const bar = document.getElementById('peekCountdownBar');
+            if (wrapper) wrapper.classList.add('hidden');
+            if (bar) bar.style.width = '100%';
+        }
+
+        // 切換難度
+        function setDifficulty(diff) {
+            if (!DIFFICULTY_CONFIG[diff]) return;
+            currentDifficulty = diff;
+            initGame();
+        }
+
+        function updateDifficultyButtonsUI() {
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                const isSelected = btn.getAttribute('data-diff') === currentDifficulty;
+                if (isSelected) {
+                    btn.className = 'diff-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black transition bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 border border-amber-300 shadow';
+                } else {
+                    btn.className = 'diff-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition bg-slate-900/70 text-slate-200 hover:text-amber-200 border border-amber-400/30';
+                }
+            });
+        }
+
+        // 望遠鏡放大檢視模式控制
+        function toggleTelescopeMode() {
+            telescopeMode = !telescopeMode;
+            const btn = document.getElementById('telescopeBtn');
+            const stateSpan = document.getElementById('telescopeState');
+            const board = document.getElementById('gameBoard');
+
+            if (telescopeMode) {
+                stateSpan.textContent = '開';
+                btn.classList.add('border-sky-400', 'bg-sky-950/80', 'text-sky-100');
+                board.classList.add('telescope-active');
+            } else {
+                stateSpan.textContent = '關';
+                btn.classList.remove('border-sky-400', 'bg-sky-950/80', 'text-sky-100');
+                board.classList.remove('telescope-active');
+            }
+            playFlipSound();
+        }
+
+        function openTelescopeModal(flagObj) {
+            const modal = document.getElementById('telescopeModal');
+            document.getElementById('telescopeFlagContainer').innerHTML = flagObj.renderSvg();
+            document.getElementById('telescopeTitle').textContent = flagObj.nameZh;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTelescopeModal() {
+            const modal = document.getElementById('telescopeModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 短暫亮牌（2 秒）輔助道具與倒數條
+        function triggerPeek() {
+            if (peekRemaining <= 0 || isBoardLocked) return;
+            peekRemaining--;
+            updatePeekButtonUI();
+            isBoardLocked = true;
+            playFlipSound();
+
+            const allCardEls = document.querySelectorAll('.memory-card');
+            allCardEls.forEach(el => {
+                if (!el.classList.contains('is-matched') && !el.classList.contains('is-flipped')) {
+                    el.classList.add('is-peeking');
+                }
+            });
+
+            const durationMs = 2000;
+            const startTime = performance.now();
+            const wrapper = document.getElementById('peekCountdownWrapper');
+            const bar = document.getElementById('peekCountdownBar');
+            const label = document.getElementById('peekCountdownLabel');
+            wrapper.classList.remove('hidden');
+            bar.style.width = '100%';
+            label.textContent = '2.0s';
+
+            function stepCountdown(now) {
+                const elapsed = now - startTime;
+                const remainingMs = Math.max(0, durationMs - elapsed);
+                const ratio = remainingMs / durationMs;
+                bar.style.width = `${(ratio * 100).toFixed(1)}%`;
+                label.textContent = `${(remainingMs / 1000).toFixed(1)}s`;
+
+                if (remainingMs > 0) {
+                    peekAnimFrame = requestAnimationFrame(stepCountdown);
+                } else {
+                    allCardEls.forEach(el => el.classList.remove('is-peeking'));
+                    wrapper.classList.add('hidden');
+                    peekAnimFrame = null;
+                    isBoardLocked = false;
+                }
+            }
+
+            peekAnimFrame = requestAnimationFrame(stepCountdown);
+        }
+
+        function updatePeekButtonUI() {
+            const btn = document.getElementById('peekBtn');
+            const text = document.getElementById('peekText');
+            if (peekRemaining > 0) {
+                btn.disabled = false;
+                text.textContent = `短暫亮牌 2秒 (剩 ${peekRemaining} 次)`;
+            } else {
+                btn.disabled = true;
+                text.textContent = '短暫亮牌已用完';
+            }
+        }
+
+        // 初始化與重置遊戲
+        function resetCurrentGame() {
+            playFlipSound();
+            initGame();
+        }
+
+        function closeVictoryAndRestart() {
+            document.getElementById('victoryModal').classList.add('hidden');
+            document.getElementById('victoryModal').classList.remove('flex');
+            initGame();
+        }
+
+        function initGame() {
+            stopTimer();
+            clearPeekCountdown();
+            const config = DIFFICULTY_CONFIG[currentDifficulty];
+            const totalPairs = config.pairs;
+
+            // 重置狀態
+            flippedCards = [];
+            matchedPairs = 0;
+            moves = 0;
+            timerSeconds = 0;
+            isGameStarted = false;
+            isBoardLocked = false;
+            peekRemaining = 1;
+
+            // 更新 UI 數據
+            updateDifficultyButtonsUI();
+            updatePeekButtonUI();
+            updateBestRecordDisplay();
+            document.getElementById('matchesDisplay').textContent = `0 / ${totalPairs}`;
+            document.getElementById('movesDisplay').textContent = '0 步';
+            document.getElementById('timerDisplay').textContent = '00:00';
+
+            // 隨機挑選本局旗幟並成對洗牌
+            const selectedFlags = shuffleArray(UNION_JACK_FLAGS).slice(0, totalPairs);
+            currentSessionFlags = selectedFlags;
+            const pairedList = [...selectedFlags, ...selectedFlags].map((flag, idx) => ({
+                uid: `${flag.id}-${idx}`,
+                flagId: flag.id,
+                nameZh: flag.nameZh,
+                renderSvg: flag.renderSvg
+            }));
+            cardsDeck = shuffleArray(pairedList);
+
+            // 設定網格樣式並渲染卡牌
+            const boardEl = document.getElementById('gameBoard');
+            boardEl.className = `w-full grid gap-2.5 sm:gap-3.5 mx-auto perspective-container ${config.gridClass}`;
+            if (telescopeMode) boardEl.classList.add('telescope-active');
+            boardEl.innerHTML = '';
+
+            cardsDeck.forEach((card, index) => {
+                const cardWrapper = document.createElement('div');
+                cardWrapper.className = 'memory-card';
+                cardWrapper.dataset.index = index;
+                cardWrapper.dataset.flagId = card.flagId;
+
+                // 卡牌背面：皇家海軍藍與金色徽章
+                const backFace = document.createElement('div');
+                backFace.className = 'card-face card-back';
+                backFace.innerHTML = `
+                    <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-full border border-amber-400/75 bg-slate-950/60 flex items-center justify-center shadow-inner">
+                        <span class="font-royal-title text-sm sm:text-base font-black text-amber-300">✦</span>
+                    </div>
+                `;
+
+                // 卡牌正面：翻開顯示清晰 SVG 旗幟，未配對時隱藏名稱；配對成功後顯示名稱並保留
+                const frontFace = document.createElement('div');
+                frontFace.className = 'card-face card-front';
+                frontFace.innerHTML = `
+                    <div class="flag-frame">
+                        ${card.renderSvg()}
+                    </div>
+                    <div class="card-flag-name">
+                        <div class="font-bold text-slate-900 text-[11px] sm:text-sm leading-tight line-clamp-2">
+                            ${card.nameZh}
+                        </div>
+                    </div>
+                `;
+
+                cardWrapper.appendChild(backFace);
+                cardWrapper.appendChild(frontFace);
+
+                cardWrapper.addEventListener('click', () => handleCardClick(cardWrapper, card));
+                boardEl.appendChild(cardWrapper);
+            });
+        }
+
+        // 點擊卡牌處理邏輯
+        function handleCardClick(cardEl, cardData) {
+            const isAlreadyFlipped = cardEl.classList.contains('is-flipped');
+            const isAlreadyMatched = cardEl.classList.contains('is-matched');
+
+            // 若啟用望遠鏡模式，點擊已翻開或已配對的卡牌彈出放大檢視
+            if (telescopeMode && (isAlreadyFlipped || isAlreadyMatched)) {
+                openTelescopeModal(cardData);
+                return;
+            }
+
+            if (isBoardLocked || isAlreadyFlipped || isAlreadyMatched) return;
+
+            // 首次翻牌時啟動計時器
+            if (!isGameStarted) {
+                isGameStarted = true;
+                startTimer();
+            }
+
+            // 翻開卡牌
+            cardEl.classList.add('is-flipped');
+            playFlipSound();
+            flippedCards.push({ el: cardEl, data: cardData });
+
+            // 翻開兩張後進行比對
+            if (flippedCards.length === 2) {
+                moves++;
+                document.getElementById('movesDisplay').textContent = `${moves} 步`;
+                isBoardLocked = true;
+
+                const [first, second] = flippedCards;
+                if (first.data.flagId === second.data.flagId) {
+                    // 配對成功：顯示國旗名稱並保留在牌面上
+                    setTimeout(() => {
+                        first.el.classList.add('is-matched', 'animate-match');
+                        second.el.classList.add('is-matched', 'animate-match');
+                        playMatchSound();
+
+                        matchedPairs++;
+                        const totalPairs = DIFFICULTY_CONFIG[currentDifficulty].pairs;
+                        document.getElementById('matchesDisplay').textContent = `${matchedPairs} / ${totalPairs}`;
+
+                        flippedCards = [];
+                        isBoardLocked = false;
+
+                        if (matchedPairs === totalPairs) {
+                            handleVictory();
+                        }
+                    }, 320);
+                } else {
+                    // 配對失敗，短暫停留後蓋回
+                    setTimeout(() => {
+                        first.el.classList.add('animate-mismatch');
+                        second.el.classList.add('animate-mismatch');
+                        playMismatchSound();
+                    }, 360);
+
+                    setTimeout(() => {
+                        first.el.classList.remove('is-flipped', 'animate-mismatch');
+                        second.el.classList.remove('is-flipped', 'animate-mismatch');
+                        flippedCards = [];
+                        isBoardLocked = false;
+                    }, 920);
+                }
+            }
+        }
+
+        // 通關勝利處理
+        function handleVictory() {
+            stopTimer();
+            clearPeekCountdown();
+            playVictoryFanfare();
+
+            const config = DIFFICULTY_CONFIG[currentDifficulty];
+            saveBestRecordIfBetter(currentDifficulty, moves, timerSeconds);
+            updateBestRecordDisplay();
+
+            // 計算星級評價（依據標準步數）
+            let stars = 1;
+            if (moves <= config.parMoves + 2) {
+                stars = 3;
+            } else if (moves <= config.parMoves + 6) {
+                stars = 2;
+            }
+
+            const starContainer = document.getElementById('starRatingContainer');
+            starContainer.innerHTML = '';
+            for (let i = 1; i <= 3; i++) {
+                const span = document.createElement('span');
+                span.textContent = i <= stars ? '⭐' : '☆';
+                span.className = i <= stars ? 'drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]' : 'text-slate-600';
+                starContainer.appendChild(span);
+            }
+
+            document.getElementById('finalTime').textContent = formatTime(timerSeconds);
+            document.getElementById('finalMoves').textContent = `${moves} 步`;
+            document.getElementById('finalDiffName').textContent = config.label;
+
+            // 渲染本局旗幟回顧（展示國旗與國家／地區名稱）
+            const galleryEl = document.getElementById('flagGalleryReview');
+            galleryEl.innerHTML = '';
+            currentSessionFlags.forEach(flagObj => {
+                const item = document.createElement('div');
+                item.className = 'bg-slate-950/70 border border-amber-400/25 rounded-xl p-2 flex flex-col items-center text-center gap-1.5';
+                item.innerHTML = `
+                    <div class="w-full aspect-[2/1] rounded overflow-hidden border border-white/20 bg-[#012169]">
+                        ${flagObj.renderSvg()}
+                    </div>
+                    <div class="font-bold text-amber-200 text-xs leading-tight line-clamp-1">${flagObj.nameZh}</div>
+                `;
+                galleryEl.appendChild(item);
+            });
+
+            setTimeout(() => {
+                const modal = document.getElementById('victoryModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }, 420);
+        }
+
+        // 頁面載入後初始化遊戲
+        window.onload = function () {
+            initGame();
+        };
+    </script>
+</body>
+</html>
